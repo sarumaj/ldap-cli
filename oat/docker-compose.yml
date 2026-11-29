@@ -1,23 +1,27 @@
 version: "3.7"
 services:
   openldap:
-    # 1.x: osixia/openldap 2.x (latest since 2026-11-23) is a new image on another base, whose
-    # command line no longer takes "--copy-service --loglevel debug", and the test server
-    # exits at once.
-    image: osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28
+    image: osixia/openldap:2.6.15@sha256:b804ae8b3f3e50be7315916e929ad7b21897a2f7eb3a482096967f509c61d264
     container_name: openldap
-    command: "--copy-service --loglevel debug"
     environment:
-      - LDAP_ORGANISATION=mock.ad
-      - LDAP_DOMAIN=mock.ad.com
-      - "LDAP_BASE_DN=dc=mock,dc=ad,dc=com"
-      - LDAP_ADMIN_USERNAME=admin
-      - LDAP_ADMIN_PASSWORD=admin
+      - OPENLDAP_BOOTSTRAP_ORGANIZATION=mock.ad
+      - "OPENLDAP_BOOTSTRAP_SUFFIX=dc=mock,dc=ad,dc=com"
+      # The root DN is cn=admin under the suffix. A test server's password may be in clear
+      # text: slapd compares a root password without a {SCHEME} as it is.
+      - OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED=admin
+      # nis instead of the default rfc2307bis, whose posixGroup is auxiliary: the test groups
+      # are posixGroup entries without another structural class.
+      - "OPENLDAP_BOOTSTRAP_SCHEMAS=core.ldif cosine.ldif inetorgperson.ldif nis.ldif"
+      # Plain LDAP only: the image has no certificates unless it is given some, and slapd
+      # would not start on ldaps:// without them.
+      - "OPENLDAP_URLS=ldap://:3890 ldapi:///"
     volumes:
-      - ./ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom
+      # Added after the suffix's entry; *.ldif.template files are filled in from the
+      # environment, ${OPENLDAP_BOOTSTRAP_SUFFIX} among it.
+      - ./ldif:/container/services/openldap-bootstrap/assets/ldif/data/custom:ro
     ports:
-      - 389:389
-      - 636:636
+      # The image runs as an unprivileged user and listens on 3890.
+      - 389:3890
     networks:
       - openldap
 
@@ -32,7 +36,7 @@ services:
     ports:
       - "80:80"
     environment:
-      - PHPLDAPADMIN_LDAP_HOSTS=openldap
+      - "PHPLDAPADMIN_LDAP_HOSTS=#PYTHON2BASH:[{'openldap': [{'server': [{'port': 3890}]}]}]"
       - PHPLDAPADMIN_HTTPS=false
     depends_on:
       - openldap
