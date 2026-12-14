@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The release bot
 writes each version's section from the commits (Conventional Commits) and the hand-written
 Unreleased section.
 
+## 2.7.9 - 2026-12-14
+
+### Dependencies
+
+- update module golang.org/x/net to v0.64.0 [security]
+- update security fixes [security]
+
 ## 2.7.8 - 2026-11-30
 
 ### Fixed
